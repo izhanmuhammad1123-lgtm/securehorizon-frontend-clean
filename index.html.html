@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secure Horizon | PC Tools & Equipment Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            dark: '#0b132b',
+                            accent: '#00b4d8',
+                            hover: '#0077b6',
+                            card: '#1c2541'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        [x-cloak] { display: none !important; }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 font-sans antialiased" 
+      x-cloak
+      x-data="{ 
+        currentTab: 'home', 
+        searchQuery: '',
+        selectedProduct: null,
+        showLogin: false,
+        showSignup: false,
+        isLoggedIn: false,
+        username: '',
+        loginEmail: '',
+        loginPassword: '',
+        signupEmail: '',
+        signupPassword: '',
+        signupConfirmPassword: '',
+        currentPage: 1,
+        itemsPerPage: 12,
+        products: [],
+        usdToPkrRate: 278,
+        isLoading: false,
+        
+        // Cart Architecture States
+        cart: [],
+        showCart: false,
+
+        init() {
+            const categories = [
+                { id: 'tools', tag: 'Hand Tools' },
+                { id: 'esd', tag: 'ESD Protection' },
+                { id: 'cleaning', tag: 'Thermal & Care' },
+                { id: 'diagnostics', tag: 'Diagnostics' },
+                { id: 'cables', tag: 'Cable Management' }
+            ];
+            
+            const toolImages = {
+                tools: [
+                    'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&q=80&w=500',
+                    'https://images.unsplash.com/photo-1534224039826-c7a0dea0e66a?auto=format&fit=crop&q=80&w=500',
+                    'https://images.unsplash.com/photo-1606313564200-e75d5e30476c?auto=format&fit=crop&q=80&w=500'
+                ],
+                esd: [
+                    'https://images.unsplash.com/photo-1622445262465-2481c4574875?auto=format&fit=crop&q=80&w=500',
+                    'https://images.unsplash.com/photo-1597423498219-04418210827d?auto=format&fit=crop&q=80&w=500',
+                    'https://images.unsplash.com/photo-1631553127988-348578da9703?auto=format&fit=crop&q=80&w=500'
+                ],
+                cleaning: [
+                    'https://images.unsplash.com/photo-1563770660941-20978e870e26?auto=format&fit=crop&q=80&w=500',
+                    'https://images.unsplash.com/photo-1591489376419-4080e8367a50?auto=format&fit=crop&q=80&w=500',
+                    'https://images.unsplash.com/photo-1614957004381-f257766f6004?auto=format&fit=crop&q=80&w=500'
+                ],
+                diagnostics: [
+                    'https://images.unsplash.com/photo-1581092334651-ddf26d9aae9d?auto=format&fit=crop&q=80&w=500',
+                    'https://images.unsplash.com/photo-1517420162741-356077949033?auto=format&fit=crop&q=80&w=500',
+                    'https://images.unsplash.com/photo-1485827404703-89b55fcc595e?auto=format&fit=crop&q=80&w=500'
+                ],
+                cables: [
+                    'https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0?auto=format&fit=crop&q=80&w=500',
+                    'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&q=80&w=500',
+                    'https://images.unsplash.com/photo-1562408590-e32931084e23?auto=format&fit=crop&q=80&w=500'
+                ]
+            };
+            
+            const toolTemplates = [
+                { name: 'Precision Magnetic Screwdriver', basePriceUSD: 14.99, desc: 'Hardened magnetic tip designed for tight motherboard standoffs.', cat: 'tools' },
+                { name: 'Hex Key Driver Set', basePriceUSD: 19.99, desc: 'Ball-end metric keys designed for custom liquid cooling blocks.', cat: 'tools' },
+                { name: 'Carbon Fiber Pry Tool', basePriceUSD: 5.49, desc: 'Non-marring spudger tool to pop open fragile plastic casing clips safely.', cat: 'tools' },
+                
+                { name: 'Anti-Static Wrist Strap', basePriceUSD: 9.99, desc: 'Elastic grounding band with an extra-long coiled alligator clip cord.', cat: 'esd' },
+                { name: 'Grounded Silicone Mat', basePriceUSD: 29.99, desc: 'Large high-temperature workspace grid safe for electronic mapping.', cat: 'esd' },
+                { name: 'ESD Shielding Storage Bags', basePriceUSD: 12.50, desc: 'Pack of 25 anti-static zippered bags for GPU and motherboard transit.', cat: 'esd' },
+                
+                { name: 'Premium Thermal Paste', basePriceUSD: 11.99, desc: 'Micro-particle carbon filler guaranteeing extreme thermal transfers.', cat: 'cleaning' },
+                { name: 'Electric High-Pressure Duster', basePriceUSD: 45.00, desc: 'Continuous compressed blower motor to safely blast debris away.', cat: 'cleaning' },
+                { name: 'Anhydrous Isopropyl Wipes', basePriceUSD: 6.99, desc: '99% clean formulation wipes explicitly cut for thermal block preparation.', cat: 'cleaning' },
+                
+                { name: 'Digital Voltmeter Pro', basePriceUSD: 24.99, desc: 'Compact diagnostic tracking device to verify exact power supply rail values.', cat: 'diagnostics' },
+                { name: 'Power Supply Tester Unit', basePriceUSD: 32.00, desc: 'Diagnostic LCD panel readout module tracking ATX, SATA, and PCIe stability.', cat: 'diagnostics' },
+                
+                { name: 'Velcro Management Straps', basePriceUSD: 8.99, desc: 'Heavy-duty reusable hook-and-loop wraps for pristine backend chassis runs.', cat: 'cables' },
+                { name: 'Braided Chassis Cable Sleeving', basePriceUSD: 15.99, desc: 'Expandable high-density cable wrap providing modular structural cleanups.', cat: 'cables' }
+            ];
+
+            let count = 1;
+            for(let i = 0; i < 4; i++) {
+                toolTemplates.forEach((tool, templateIndex) => {
+                    let catObj = categories.find(c => c.id === tool.cat);
+                    let rawPriceUSD = tool.basePriceUSD + (i * 4.25);
+                    let imgPool = toolImages[tool.cat];
+                    let selectedImg = imgPool[(templateIndex + i) % imgPool.length];
+                    
+                    this.products.push({
+                        id: count,
+                        category: tool.cat,
+                        tag: catObj.tag,
+                        name: `Elite ${tool.name} Gen-${i+1}`,
+                        pricePKR: Math.ceil(rawPriceUSD * this.usdToPkrRate),
+                        img: selectedImg,
+                        desc: `${tool.desc} Engineered for high-stress continuous laboratory and workspace assemblies.`
+                    });
+                    count++;
+                });
+            }
+
+            // Check if user is already logged in
+            const token = localStorage.getItem('token');
+            if (token) {
+                this.isLoggedIn = true;
+                const email = localStorage.getItem('userEmail');
+                if (email) {
+                    this.username = email.split('@')[0];
+                }
+            }
+        },
+
+        // Functional Cart Methods
+        addToCart(product) {
+            let found = this.cart.find(item => item.id === product.id);
+            if (found) {
+                found.quantity++;
+            } else {
+                this.cart.push({ ...product, quantity: 1 });
+            }
+        },
+
+        removeFromCart(id) {
+            this.cart = this.cart.filter(item => item.id !== id);
+        },
+
+        updateQuantity(id, amount) {
+            let found = this.cart.find(item => item.id === id);
+            if (found) {
+                found.quantity += amount;
+                if (found.quantity <= 0) {
+                    this.removeFromCart(id);
+                }
+            }
+        },
+
+        get cartTotalItems() {
+            return this.cart.reduce((total, item) => total + item.quantity, 0);
+        },
+
+        get cartTotalPrice() {
+            return this.cart.reduce((total, item) => total + (item.pricePKR * item.quantity), 0);
+        },
+
+        checkoutCart() {
+            alert('Order Received! Processing equipment allocation tracking units.');
+            this.cart = [];
+            this.showCart = false;
+        },
+
+        get filteredProducts() {
+            return this.products.filter(p => {
+                const matchesTab = this.currentTab === 'home' || this.currentTab === 'all' || p.category === this.currentTab;
+                const matchesSearch = p.name.toLowerCase().includes(this.searchQuery.toLowerCase()) || 
+                                      p.desc.toLowerCase().includes(this.searchQuery.toLowerCase());
+                return matchesTab && matchesSearch;
+            });
+        },
+
+        get paginatedProducts() {
+            const start = (this.currentPage - 1) * this.itemsPerPage;
+            if (this.currentTab === 'home') {
+                return this.filteredProducts.slice(0, 8);
+            }
+            return this.filteredProducts.slice(start, start + this.itemsPerPage);
+        },
+
+        get totalPages() {
+            return Math.ceil(this.filteredProducts.length / this.itemsPerPage) || 1;
+        },
+
+        // ============================================
+        // ✅ LOGIN FUNCTION - Render Backend Connected
+        // ============================================
+        async handleLogin() {
+            if (!this.loginEmail || !this.loginPassword) {
+                alert('❌ Please enter email and password');
+                return;
+            }
+
+            this.isLoading = true;
+            
+            try {
+                const response = await fetch('https://securehorizon-backend.onrender.com/api/login', {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json' 
+                    },
+                    body: JSON.stringify({
+                        email: this.loginEmail,
+                        password: this.loginPassword
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    this.username = data.user.email.split('@')[0];
+                    this.isLoggedIn = true;
+                    this.showLogin = false;
+                    this.loginEmail = '';
+                    this.loginPassword = '';
+                    
+                    // Save token and user info for session
+                    localStorage.setItem('token', data.token);
+                    localStorage.setItem('userEmail', data.user.email);
+                    
+                    alert('✅ Login successful! Welcome ' + this.username);
+                } else {
+                    alert('❌ ' + data.message);
+                }
+            } catch (error) {
+                alert('❌ Server error: ' + error.message + '\nMake sure backend is deployed on Render');
+            } finally {
+                this.isLoading = false;
+            }
+        },
+
+        // ============================================
+        // ✅ SIGNUP FUNCTION - Render Backend Connected
+        // ============================================
+        async handleSignup() {
+            if (!this.signupEmail || !this.signupPassword) {
+                alert('❌ Please enter email and password');
+                return;
+            }
+
+            if (this.signupPassword !== this.signupConfirmPassword) {
+                alert('❌ Passwords do not match');
+                return;
+            }
+
+            if (this.signupPassword.length < 6) {
+                alert('❌ Password must be at least 6 characters');
+                return;
+            }
+
+            this.isLoading = true;
+
+            try {
+                const response = await fetch('https://securehorizon-backend.onrender.com/api/signup', {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json' 
+                    },
+                    body: JSON.stringify({
+                        email: this.signupEmail,
+                        password: this.signupPassword
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    alert('✅ Account created successfully! Please login.');
+                    this.showSignup = false;
+                    this.showLogin = true;
+                    this.signupEmail = '';
+                    this.signupPassword = '';
+                    this.signupConfirmPassword = '';
+                    this.loginEmail = data.user.email;
+                } else {
+                    alert('❌ ' + data.message);
+                }
+            } catch (error) {
+                alert('❌ Server error: ' + error.message + '\nMake sure backend is deployed on Render');
+            } finally {
+                this.isLoading = false;
+            }
+        },
+
+        logout() {
+            this.isLoggedIn = false;
+            this.username = '';
+            localStorage.removeItem('token');
+            localStorage.removeItem('userEmail');
+            alert('✅ Logged out successfully');
+        }
+      }">
+
+    <nav class="bg-brand-dark text-white sticky top-0 z-50 shadow-md border-b border-cyan-950">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col md:flex-row items-center justify-between py-3 md:h-20 gap-4">
+                
+                <div class="flex items-center justify-between w-full md:w-auto gap-4">
+                    <div class="cursor-pointer" @click="currentTab = 'home'; searchQuery = ''; currentPage = 1">
+                        <span class="text-xl font-bold tracking-wider text-brand-accent">SECURE<span class="text-white">HORIZON</span></span>
+                    </div>
+                    <div class="flex items-center gap-2 md:hidden">
+                        <input x-model="searchQuery" @input="currentPage = 1" type="text" placeholder="Search..." class="bg-gray-800 text-white text-xs rounded-full px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-accent transition w-28 sm:w-44">
+                        <button @click="showCart = true" class="p-2 hover:bg-gray-800 rounded-full relative">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 0a2 2 0 11-4 0 2 2 0 014 0z" /></svg>
+                            <span x-text="cartTotalItems" class="absolute top-0 right-0 inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-bold text-white bg-red-500 rounded-full"></span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs sm:text-sm">
+                    <button @click="currentTab = 'home'; currentPage = 1" :class="currentTab === 'home' ? 'text-brand-accent border-b-2 border-brand-accent' : 'text-gray-300 hover:text-brand-accent'" class="pb-1 transition font-medium">Home</button>
+                    <button @click="currentTab = 'all'; currentPage = 1" :class="currentTab === 'all' ? 'text-brand-accent border-b-2 border-brand-accent' : 'text-gray-300 hover:text-brand-accent'" class="pb-1 transition font-medium">All Catalog</button>
+                    <button @click="currentTab = 'tools'; currentPage = 1" :class="currentTab === 'tools' ? 'text-brand-accent border-b-2 border-brand-accent' : 'text-gray-300 hover:text-brand-accent'" class="pb-1 transition font-medium">Hand Tools</button>
+                    <button @click="currentTab = 'esd'; currentPage = 1" :class="currentTab === 'esd' ? 'text-brand-accent border-b-2 border-brand-accent' : 'text-gray-300 hover:text-brand-accent'" class="pb-1 transition font-medium">ESD Protection</button>
+                    <button @click="currentTab = 'cleaning'; currentPage = 1" :class="currentTab === 'cleaning' ? 'text-brand-accent border-b-2 border-brand-accent' : 'text-gray-300 hover:text-brand-accent'" class="pb-1 transition font-medium">Thermal & Care</button>
+                    <button @click="currentTab = 'diagnostics'; currentPage = 1" :class="currentTab === 'diagnostics' ? 'text-brand-accent border-b-2 border-brand-accent' : 'text-gray-300 hover:text-brand-accent'" class="pb-1 transition font-medium">Diagnostics</button>
+                    <button @click="currentTab = 'cables'; currentPage = 1" :class="currentTab === 'cables' ? 'text-brand-accent border-b-2 border-brand-accent' : 'text-gray-300 hover:text-brand-accent'" class="pb-1 transition font-medium">Cable Management</button>
+                </div>
+
+                <div class="hidden md:flex items-center space-x-4">
+                    <input x-model="searchQuery" @input="if(currentTab === 'home') currentTab = 'all'; currentPage = 1" type="text" placeholder="Search 50+ tools..." class="bg-gray-800 text-white text-xs rounded-full px-4 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-accent transition w-44">
+                    
+                    <div class="text-xs">
+                        <template x-if="!isLoggedIn">
+                            <button @click="showLogin = true" class="text-brand-accent font-semibold hover:text-white transition">Login</button>
+                        </template>
+                        <template x-if="isLoggedIn">
+                            <div class="flex items-center space-x-2">
+                                <span class="text-gray-400 font-mono" x-text="'[' + username + ']'"></span>
+                                <button @click="logout()" class="text-red-400 hover:text-red-500 font-medium">Logout</button>
+                            </div>
+                        </template>
+                    </div>
+
+                    <button @click="showCart = true" class="p-2 hover:bg-gray-800 rounded-full transition relative">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 0a2 2 0 11-4 0 2 2 0 014 0z" /></svg>
+                        <span x-text="cartTotalItems" class="absolute top-0 right-0 inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-bold leading-none text-white bg-red-500 rounded-full"></span>
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </nav>
+
+    <header x-show="currentTab === 'home' && searchQuery === ''" class="bg-brand-dark text-white py-14 px-4 text-center relative overflow-hidden">
+        <div class="absolute inset-0 opacity-10 bg-[radial-gradient(#00b4d8_1px,transparent_1px)] [background-size:16px_16px]"></div>
+        <div class="max-w-3xl mx-auto relative z-10">
+            <h1 class="text-3xl md:text-4xl font-extrabold mb-3">Enterprise PC Assembly Equipment</h1>
+            <p class="text-gray-400 text-sm md:text-base mb-6">Fully deployed hardware inventory engineered for professional integration diagnostics and ESD mitigation.</p>
+            <button @click="currentTab = 'all'" class="bg-brand-accent hover:bg-brand-hover text-white font-semibold px-6 py-2.5 rounded-lg text-xs tracking-wider uppercase transition shadow-md">Explore Full Catalog</button>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+        <div class="flex items-center justify-between mb-6 pb-4 border-b border-gray-200">
+            <div>
+                <h2 class="text-xl font-bold text-gray-900 tracking-tight">
+                    <span x-text="currentTab === 'home' ? 'Featured Workbench Equipment' : (currentTab === 'all' ? 'Complete Fleet Inventory' : currentTab.toUpperCase() + ' Hardware Matrix')"></span>
+                </h2>
+                <p class="text-xs text-gray-500 mt-1" x-text="currentTab === 'home' ? 'Displaying top performance gear configurations' : `Showing ${filteredProducts.length} elements mapped within context index`"></p>
+            </div>
+            <button x-show="currentTab !== 'home' || searchQuery'" @click="currentTab = 'home'; searchQuery = ''; currentPage = 1" class="text-xs text-brand-accent font-semibold hover:underline">&larr; Back Home</button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <template x-for="product in paginatedProducts" :key="product.id">
+                <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden flex flex-col justify-between group hover:shadow-md transition duration-200">
+                    <div class="h-44 overflow-hidden bg-gray-50 cursor-pointer" @click="selectedProduct = product">
+                        <img :src="product.img" :alt="product.name" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">
+                    </div>
+                    <div class="p-4 flex-grow">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-brand-accent" x-text="product.tag"></span>
+                            <span class="text-[10px] text-gray-400 font-mono" x-text="'SKU-90' + product.id"></span>
+                        </div>
+                        <h3 class="font-bold text-gray-900 text-sm mb-1 group-hover:text-brand-accent cursor-pointer transition line-clamp-1" x-text="product.name" @click="selectedProduct = product"></h3>
+                        <p class="text-gray-500 text-xs line-clamp-2 leading-relaxed" x-text="product.desc"></p>
+                    </div>
+                    <div class="p-4 pt-0">
+                        <div class="flex items-center justify-between mt-2 pt-2 border-t border-gray-50">
+                            <span class="text-base font-extrabold text-gray-900" x-text="'₨ ' + product.pricePKR.toLocaleString()"></span>
+                            <button @click="addToCart(product)" class="bg-brand-dark hover:bg-brand-accent text-white px-2.5 py-1.5 rounded text-xs font-semibold tracking-wide transition">Add to Cart</button>
+                        </div>
+                    </div>
+                </div>
+            </template>
+        </div>
+
+        <div x-show="currentTab !== 'home'" class="flex items-center justify-between mt-10 pt-4 border-t border-gray-200 text-xs text-gray-600">
+            <button @click="if(currentPage > 1) { currentPage--; window.scrollTo({top: 0, behavior: 'smooth'}); }" 
+                    :disabled="currentPage === 1" 
+                    class="px-3 py-1.5 bg-white border rounded shadow-sm hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed font-medium transition">
+                &larr; Prev Block
+            </button>
+            <span class="font-medium" x-text="'Matrix Segment ' + currentPage + ' / ' + totalPages"></span>
+            <button @click="if(currentPage < totalPages) { currentPage++; window.scrollTo({top: 0, behavior: 'smooth'}); }" 
+                    :disabled="currentPage === totalPages" 
+                    class="px-3 py-1.5 bg-white border rounded shadow-sm hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed font-medium transition">
+                Next Block &rarr;
+            </button>
+        </div>
+    </main>
+
+    <!-- Cart Modal -->
+    <div x-show="showCart" class="fixed inset-0 z-50 overflow-hidden" aria-labelledby="slide-over-title" role="dialog" aria-modal="true" x-transition>
+        <div class="absolute inset-0 overflow-hidden">
+            <div @click="showCart = false" class="absolute inset-0 bg-black bg-opacity-50 transition-opacity" x-transition:enter="ease-in-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" x-transition:leave="ease-in-out duration-300" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"></div>
+
+            <div class="pointer-events-none fixed inset-y-0 right-0 flex max-w-full pl-10">
+                <div class="pointer-events-auto w-screen max-w-md" x-transition:enter="transform transition ease-in-out duration-300" x-transition:enter-start="translate-x-full" x-transition:enter-end="translate-x-0" x-transition:leave="transform transition ease-in-out duration-300" x-transition:leave-start="translate-x-0" x-transition:leave-end="translate-x-full">
+                    <div class="flex h-full flex-col bg-white shadow-xl">
+                        
+                        <div class="flex items-start justify-between bg-brand-dark p-6 text-white">
+                            <h2 class="text-base font-bold tracking-wider text-brand-accent uppercase" id="slide-over-title">Procurement Cart</h2>
+                            <button @click="showCart = false" class="text-gray-400 hover:text-white text-xl font-bold">&times;</button>
+                        </div>
+
+                        <div class="flex-1 overflow-y-auto p-6">
+                            <template x-if="cart.length === 0">
+                                <div class="text-center py-20 text-gray-400">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 mx-auto mb-3 opacity-40" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" /></svg>
+                                    <p class="text-xs font-mono">No equipment mapped inside current cart cluster.</p>
+                                </div>
+                            </template>
+
+                            <div class="space-y-4">
+                                <template x-for="item in cart" :key="item.id">
+                                    <div class="flex items-center justify-between p-3 bg-gray-50 border rounded-xl gap-4">
+                                        <img :src="item.img" class="w-12 h-12 object-cover rounded-lg bg-gray-200">
+                                        <div class="flex-1 min-w-0">
+                                            <h4 class="text-xs font-bold text-gray-900 truncate" x-text="item.name"></h4>
+                                            <p class="text-xs text-brand-accent font-semibold mt-0.5" x-text="'₨ ' + item.pricePKR.toLocaleString()"></p>
+                                        </div>
+                                        
+                                        <div class="flex items-center border bg-white rounded-lg overflow-hidden">
+                                            <button @click="updateQuantity(item.id, -1)" class="px-2 py-0.5 text-xs hover:bg-gray-100 font-bold">-</button>
+                                            <span class="px-2 text-xs font-mono font-bold text-gray-800" x-text="item.quantity"></span>
+                                            <button @click="updateQuantity(item.id, 1)" class="px-2 py-0.5 text-xs hover:bg-gray-100 font-bold">+</button>
+                                        </div>
+
+                                        <button @click="removeFromCart(item.id)" class="text-red-400 hover:text-red-600 text-sm p-1">&times;</button>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+
+                        <div class="border-t border-gray-200 p-6 bg-gray-50">
+                            <div class="flex justify-between text-sm font-bold text-gray-900 mb-4">
+                                <span>Subtotal Valuation</span>
+                                <span class="text-brand-dark" x-text="'₨ ' + cartTotalPrice.toLocaleString()"></span>
+                            </div>
+                            <p class="text-[10px] text-gray-400 mb-4 font-mono">Currency calculated via real-time global index ($1 to 278 PKR conversion mapping rate).</p>
+                            <button @click="checkoutCart()" :disabled="cart.length === 0" class="w-full bg-brand-dark hover:bg-brand-accent text-white font-bold py-3 rounded-xl text-xs tracking-wider uppercase transition shadow-md disabled:opacity-40 disabled:cursor-not-allowed">
+                                Dispatch System Order
+                            </button>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================ -->
+    <!-- ✅ LOGIN MODAL                               -->
+    <!-- ============================================ -->
+    <div x-show="showLogin" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black bg-opacity-60" x-transition>
+        <div @click.away="showLogin = false" class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl relative border border-gray-100">
+            <button @click="showLogin = false" class="absolute top-4 right-4 text-gray-400 hover:text-gray-700 text-xl font-bold">&times;</button>
+            <div class="text-center mb-6">
+                <span class="text-xs font-bold text-brand-accent tracking-widest block uppercase mb-1">Authorization Layer</span>
+                <h3 class="text-xl font-extrabold text-gray-900">Operator Login</h3>
+            </div>
+            <form @submit.prevent="handleLogin()" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase text-gray-500 mb-1">Email</label>
+                    <input x-model="loginEmail" type="email" required placeholder="admin@securehorizon.net" class="w-full bg-gray-50 border border-gray-200 text-sm rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-accent transition">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase text-gray-500 mb-1">Password</label>
+                    <input x-model="loginPassword" type="password" required placeholder="••••••••" class="w-full bg-gray-50 border border-gray-200 text-sm rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-accent transition">
+                </div>
+                <div class="pt-2 space-y-2">
+                    <button type="submit" class="w-full bg-brand-dark hover:bg-brand-accent text-white font-bold py-2 rounded-lg text-xs tracking-wider uppercase transition" :disabled="isLoading">
+                        <span x-text="isLoading ? 'Processing...' : 'Login'"></span>
+                    </button>
+                    <button type="button" @click="showLogin = false; showSignup = true; loginEmail = ''; loginPassword = '';" class="w-full text-brand-accent hover:text-brand-hover font-semibold py-1 text-xs transition">
+                        Don't have an account? Sign Up
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ============================================ -->
+    <!-- ✅ SIGNUP MODAL                              -->
+    <!-- ============================================ -->
+    <div x-show="showSignup" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black bg-opacity-60" x-transition>
+        <div @click.away="showSignup = false" class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl relative border border-gray-100">
+            <button @click="showSignup = false" class="absolute top-4 right-4 text-gray-400 hover:text-gray-700 text-xl font-bold">&times;</button>
+            <div class="text-center mb-6">
+                <span class="text-xs font-bold text-brand-accent tracking-widest block uppercase mb-1">Registration Layer</span>
+                <h3 class="text-xl font-extrabold text-gray-900">Create Account</h3>
+            </div>
+            <form @submit.prevent="handleSignup()" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase text-gray-500 mb-1">Email Address</label>
+                    <input x-model="signupEmail" type="email" required placeholder="your@email.com" class="w-full bg-gray-50 border border-gray-200 text-sm rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-accent transition">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase text-gray-500 mb-1">Password (min 6 chars)</label>
+                    <input x-model="signupPassword" type="password" required placeholder="••••••••" class="w-full bg-gray-50 border border-gray-200 text-sm rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-accent transition">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase text-gray-500 mb-1">Confirm Password</label>
+                    <input x-model="signupConfirmPassword" type="password" required placeholder="••••••••" class="w-full bg-gray-50 border border-gray-200 text-sm rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-accent transition">
+                </div>
+                <div class="pt-2 space-y-2">
+                    <button type="submit" class="w-full bg-brand-accent hover:bg-brand-hover text-white font-bold py-2.5 rounded-lg text-xs tracking-wider uppercase transition" :disabled="isLoading">
+                        <span x-text="isLoading ? 'Creating Account...' : 'Create Account'"></span>
+                    </button>
+                    <button type="button" @click="showSignup = false; showLogin = true; signupEmail = ''; signupPassword = ''; signupConfirmPassword = '';" class="w-full text-gray-500 hover:text-gray-700 font-semibold py-1 text-xs transition">
+                        Already have an account? Login
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Product Detail Modal -->
+    <div x-show="selectedProduct" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black bg-opacity-60" x-transition>
+        <div @click.away="selectedProduct = null" class="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl relative">
+            <button @click="selectedProduct = null" class="absolute top-4 right-4 bg-black bg-opacity-50 text-white hover:bg-brand-accent rounded-full w-8 h-8 flex items-center justify-center text-lg font-bold transition">&times;</button>
+            <img :src="selectedProduct?.img" class="w-full h-52 object-cover">
+            <div class="p-5">
+                <div class="flex items-center justify-between mb-1">
+                    <span class="text-xs font-bold text-brand-accent uppercase tracking-wide" x-text="selectedProduct?.tag"></span>
+                    <span class="text-xs text-gray-400 font-mono" x-text="'REF: #' + selectedProduct?.id"></span>
+                </div>
+                <h3 class="text-lg font-bold text-gray-900 mb-2" x-text="selectedProduct?.name"></h3>
+                <p class="text-gray-600 text-xs leading-relaxed mb-6" x-text="selectedProduct?.desc"></p>
+                <div class="flex items-center justify-between pt-4 border-t border-gray-100">
+                    <span class="text-xl font-black text-gray-900" x-text="'₨ ' + selectedProduct?.pricePKR.toLocaleString()"></span>
+                    <button @click="addToCart(selectedProduct); selectedProduct = null" class="bg-brand-accent hover:bg-brand-hover text-white px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition">Commit to Cart</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="bg-brand-dark text-gray-500 py-6 border-t border-cyan-950 text-center text-xs">
+        <p>&copy; 2026 Secure Horizon Framework. Hardware components catalog mapping interface.</p>
+    </footer>
+
+</body>
+</html>
